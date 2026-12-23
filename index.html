@@ -12,16 +12,41 @@ html,body{margin:0;height:100%;background:#0c111b;font-family:"Pretendard","Appl
 /* 폰: 가로로 눕혀서 한다 */
 #turn{display:none;position:fixed;inset:0;z-index:99999;background:#0c111b;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:54px;line-height:1.6;padding:40px}
 @media (orientation:portrait){html.phone #turn{display:flex}}
+/* 폰 가로: 경기 장면이 크게 보이도록 점수줄 · 지시 창을 얇게 */
+html.phone .bb .top{padding:3px 10px;gap:12px;font-size:17px;white-space:nowrap}
+html.phone .bb .top .tn{font-size:19px;overflow:hidden;text-overflow:ellipsis}
+html.phone .bb .top button{font-size:17px;padding:3px 12px}
+html.phone .bb .top .go{font-size:19px;padding:4px 16px}
+html.phone .bb .gv{gap:8px}
+html.phone .bb .main:has(.gv){padding:4px 6px!important}
+html.phone .bb .gleft{gap:4px}
+html.phone .bb .gright{width:290px;max-height:none;font-size:17px;gap:6px}
+html.phone .bb .gright .card{padding:8px 10px;margin-bottom:0}
+html.phone .bb .cmd{padding:3px 5px;gap:3px;border-width:1px}
+html.phone .bb .cmd .row{gap:5px;flex-wrap:nowrap;overflow-x:auto}
+html.phone .bb .cmd button{font-size:18px;min-height:40px;padding:3px 11px;white-space:nowrap}
+html.phone .bb .cmd button small,html.phone .bb .cmd .note,html.phone .bb .cmd .sep{display:none}
+html.phone .bb .cmd .side{min-width:0;font-size:17px;white-space:nowrap}
+#full{display:none;position:fixed;right:8px;bottom:8px;z-index:9999;font:700 17px sans-serif;color:#fff;background:#000b;border:1px solid #778;border-radius:8px;padding:8px 12px}
+html.phone #full.can{display:block}
 </style>
 </head>
 <body>
 <div id="game"></div>
+<button id="full" type="button">⛶ 전체 화면</button>
 <div id="turn">↻<br>폰을 가로로 돌려 주세요</div>
 <script>
 // 화면이 작은 터치 기기는 넓은 화면(가로 1100)으로 그린 뒤 줄여서 보여 준다
 if (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) {
   document.documentElement.classList.add("phone");
   document.querySelector('meta[name="viewport"]').content = "width=1100";
+}
+// 전체 화면 (주소창을 숨김). 지원하지 않는 브라우저(아이폰 등)에는 단추를 보이지 않음
+const full = document.getElementById("full"), root = document.documentElement;
+if (root.requestFullscreen) {
+  full.classList.add("can");
+  full.onclick = () => root.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {});
+  document.addEventListener("fullscreenchange", () => full.classList.toggle("can", !document.fullscreenElement));
 }
 </script>
 <noscript><p style="color:#fff;padding:20px">게임을 하려면 브라우저의 자바스크립트를 켜 주세요.</p></noscript>
