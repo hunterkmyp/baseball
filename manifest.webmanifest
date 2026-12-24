@@ -1,0 +1,9 @@
+{
+  "name": "야구 감독",
+  "short_name": "야구 감독",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0c111b",
+  "theme_color": "#0c111b"
+}

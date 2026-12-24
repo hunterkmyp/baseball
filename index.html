@@ -2,19 +2,21 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
 <title>야구 감독</title>
 <meta name="description" content="구단 하나를 맡아 한 시즌을 치르는 감독 시뮬레이션. 설치 없이 브라우저에서 합니다.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23fff'/%3E%3Cpath d='M7 7c6 5 6 13 0 18M25 7c-6 5-6 13 0 18' fill='none' stroke='%23d33' stroke-width='2'/%3E%3C/svg%3E">
 <style>
 html,body{margin:0;height:100%;background:#0c111b;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
 #game{position:relative;width:100vw;height:100vh;height:100dvh}
-/* 폰: 가로로 눕혀서 한다 */
-#turn{display:none;position:fixed;inset:0;z-index:99999;background:#0c111b;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:54px;line-height:1.6;padding:40px}
-@media (orientation:portrait){html.phone #turn{display:flex}}
 /* 폰 가로: 경기 장면이 크게 보이도록 점수줄 · 지시 창을 얇게 */
-html.phone .bb .top{padding:3px 10px;gap:12px;font-size:17px;white-space:nowrap}
-html.phone .bb .top .tn{font-size:19px;overflow:hidden;text-overflow:ellipsis}
+html.phone .bb .top .wpb{display:none}
+html.phone .bb .top{padding:3px 10px;gap:9px;font-size:17px;white-space:nowrap}
+html.phone .bb .top .tn{font-size:19px;flex:none}
 html.phone .bb .top button{font-size:17px;padding:3px 12px}
 html.phone .bb .top .go{font-size:19px;padding:4px 16px}
 html.phone .bb .gv{gap:8px}
@@ -28,25 +30,28 @@ html.phone .bb .cmd button{font-size:18px;min-height:40px;padding:3px 11px;white
 html.phone .bb .cmd button small,html.phone .bb .cmd .note,html.phone .bb .cmd .sep{display:none}
 html.phone .bb .cmd .side{min-width:0;font-size:17px;white-space:nowrap}
 #full{display:none;position:fixed;right:8px;bottom:8px;z-index:9999;font:700 17px sans-serif;color:#fff;background:#000b;border:1px solid #778;border-radius:8px;padding:8px 12px}
-html.phone #full.can{display:block}
+#full.can{display:block}
 </style>
 </head>
 <body>
 <div id="game"></div>
 <button id="full" type="button">⛶ 전체 화면</button>
-<div id="turn">↻<br>폰을 가로로 돌려 주세요</div>
 <script>
-// 화면이 작은 터치 기기는 넓은 화면(가로 1100)으로 그린 뒤 줄여서 보여 준다
-if (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) {
-  document.documentElement.classList.add("phone");
-  document.querySelector('meta[name="viewport"]').content = "width=1100";
-}
-// 전체 화면 (주소창을 숨김). 지원하지 않는 브라우저(아이폰 등)에는 단추를 보이지 않음
+// 작은 터치 기기(폰): 가로는 폭 1100, 세로는 폭 600 으로 그린 뒤 줄여서 보여 준다
+const phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
 const full = document.getElementById("full"), root = document.documentElement;
+if (phone) {
+  root.classList.add("phone");
+  const port = matchMedia("(orientation: portrait)"), meta = document.querySelector('meta[name="viewport"]');
+  const fit = () => { meta.content = `width=${port.matches ? 600 : 1100}, viewport-fit=cover`; };
+  fit(); port.addEventListener ? port.addEventListener("change", fit) : port.addListener(fit);
+}
+// 폰은 늘 전체 화면: 브라우저는 손을 댄 순간에만 허용하므로, 전체 화면이 아니면 누를 때마다 다시 켠다.
+// 아이폰 사파리는 이 기능이 없어 「홈 화면에 추가」한 아이콘으로 열어야 주소창 없이 열림
+const goFull = () => { if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); };
 if (root.requestFullscreen) {
-  full.classList.add("can");
-  full.onclick = () => root.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {});
-  document.addEventListener("fullscreenchange", () => full.classList.toggle("can", !document.fullscreenElement));
+  if (phone) document.addEventListener("click", goFull, true);
+  else { full.classList.add("can"); full.onclick = goFull; document.addEventListener("fullscreenchange", () => full.classList.toggle("can", !document.fullscreenElement)); }
 }
 </script>
 <noscript><p style="color:#fff;padding:20px">게임을 하려면 브라우저의 자바스크립트를 켜 주세요.</p></noscript>

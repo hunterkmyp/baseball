@@ -749,6 +749,7 @@ function create(E) {
                 fk: { hips: [0, kf(u, [[0, -40], [0.35, -62], [0.6, 14], [1, 36]]), 0], spine: [kf(u, [[0, 6], [0.6, 22], [1, 34]]), 0, 0], hipL: [kf(u, [[0, -10], [0.6, -44], [1, -36]]), 0, 6], kneeL: [kf(u, [[0, 16], [0.6, 30], [1, 26]]), 0, 0], hipR: [kf(u, [[0, 0], [0.6, 20], [1, -8]]), 0, 0], kneeR: [kf(u, [[0, 12], [0.6, 34], [1, 48]]), 0, 0] },
                 ikR: kf(u, [[0, [-0.1, 1.15, 0.24]], [0.35, [-0.42, 1.55, -0.36]], [0.6, [-0.3, 1.82, 0.46]], [0.8, [0.1, 1.0, 0.66]], [1, [0.2, 0.85, 0.42]]]), ikL: kf(u, [[0, [0.1, 1.15, 0.26]], [0.45, [0.24, 1.3, 0.5]], [1, [0.28, 1.08, 0.18]]]), poleR: [-0.7, u > 0.3 && u < 0.64 ? 0.2 : -0.6, -0.4] };
             case "slide": return { drop: 0.70, fk: { hips: [-58, 0, 0], spine: [14, 0, 0], neck: [24, 0, 0], hipR: [-30, 0, -5], kneeR: [6, 0, 0], hipL: [-62, 0, 14], kneeL: [108, 0, 0] }, ikL: [0.38, 0.5, -0.3], ikR: [-0.36, 0.8, -0.2] };      // 발부터 들어가는 슬라이딩
+            case "dive": return { drop: 0.72, fk: { hips: [74, 0, 0], spine: [-6, 0, 0], neck: [-46, 0, 0], hipR: [8, 0, -7], hipL: [-6, 0, 9], kneeR: [14, 0, 0], kneeL: [30, 0, 0] }, ikL: [0.16, 0.95, 1.0], ikR: [-0.3, 0.8, 0.62] };      // v0.36 몸을 던져 글러브를 뻗음
             case "tag": return { drop: 0.3, fk: { spine: [42, 0, 0], hipR: [-72, 0, -10], hipL: [-72, 0, 10], kneeR: [92, 0, 0], kneeL: [92, 0, 0], neck: [-18, 0, 0] }, ikL: [0.04, 0.2, 0.55], ikR: [-0.22, 0.6, 0.3] };      // 글러브를 내려 태그
             case "cheer": return { drop: 0.02 + 0.05 * Math.abs(Math.sin((a.idleT || 0) * 8)), fk: { spine: [-4, 0, 0], neck: [-6, 0, 0] }, ikL: [0.3, 2.02, 0.12], ikR: [-0.3, 2.02, 0.12] };      // 두 팔 들고 환호
             case "recv": return { drop: 0.1, fk: { spine: [10, 0, 0], hipR: [-20, 0, -8], hipL: [-26, 0, 8], kneeR: [28, 0, 0], kneeL: [30, 0, 0], neck: [-6, 0, 0] }, ikL: [0.12, 1.22, 0.5], ikR: [-0.2, 1.02, 0.3] };      // 송구 받기: 글러브를 가슴 앞에 내밀고 기다림
@@ -797,6 +798,13 @@ function create(E) {
         const who = (id, tid) => { const p = E.P(id); return { id, name: p ? p.name : "", num: (id * 7) % 98 + 1, team: E.T(tid).short }; };
         const put = (pos, id) => { const a = getActor(); a.setLook(pos === "C" ? Object.assign({}, fl, { mask: true, catcher: true }) : pos === "P" ? Object.assign({}, fl, { left: isLeft(id, 27) }) : (pos === "1B" || pos.endsWith("F")) ? Object.assign({}, fl, { left: isLeft(id, 24) }) : fl, who(id, ftid)); a.pid = id; a.fpos = pos; a.place(FPOS[pos][0], FPOS[pos][1]); a.faceTo(0, 0); a.anim = pos === "C" ? "catcher" : pos === "P" ? "stand" : pos.endsWith("F") ? "ofready" : "ready"; a.u = 0; actors.field[pos] = a; };
         for (const x of fd.lu) if (FPOS[x.pos]) put(x.pos, x.id);
+        if (g.bases[0] && !g.bases[1] && actors.field["1B"]) { const a = actors.field["1B"]; a.place(D - 0.9, D + 0.7); a.faceTo(0, 18); }      // v0.35 1루에 주자가 있으면 1루수가 베이스에 붙음
+        if (g.plan && g.plan.pos && g.plan.pos !== "mid" && ftid === E.S.my && !g.done) {      // v0.36 감독이 정한 수비 위치
+            const bb = E.P(E.curBatter(g)), pp = E.P(fd.p), sd = bb && pp && E.matchup(bb, pp).side === "L" ? 1 : -1, mv = (k, x, y) => { const a = actors.field[k]; if (a) { a.place(x, y); a.faceTo(0, 0); } };
+            if (g.plan.pos === "pull") { mv("2B", sd > 0 ? 13 : 2.5, 36); mv("SS", sd > 0 ? -2.5 : -13, 35); if (sd > 0) mv("3B", -11, 27); else { mv("3B", -18.5, 22.5); if (!g.bases[0]) mv("1B", 12, 27); } for (const k of ["LF", "CF", "RF"]) mv(k, FPOS[k][0] + sd * 8, FPOS[k][1]); }
+            else for (const k of ["LF", "CF", "RF"]) mv(k, FPOS[k][0] * 1.13, FPOS[k][1] * 1.12);
+        }
+        if (g.dtac === "inf") for (const k of ["1B", "2B", "SS", "3B"]) { const a = actors.field[k]; if (a) { a.place(FPOS[k][0] * 0.86, FPOS[k][1] * (k === "2B" || k === "SS" ? 0.72 : 0.78)); a.faceTo(0, 0); } }      // 전진 수비
         put("P", fd.p); actors.field.P.face = 0; actors.field.P.faceTo(0, 0); if (CLIPS && CLIPS.pitch) { const pp = actors.field.P; pp.anim = "clip"; pp.clip = "pitch"; pp.ct = 0; pp.waggle = true; } actors.field.C.faceTo(0, 18);
         if (!g.done) { const b = getActor(); b.pid = E.curBatter(g); const lb = batLeft(b.pid, fd.p); b.setLook(Object.assign({}, bl, { atBat: true, left: lb }), who(b.pid, btid)); b.place(lb ? 0.95 : -0.95, 0.15); b.face = lb ? -Math.PI / 2 : Math.PI / 2; b.anim = "bat"; b.u = 0; if (CLIPS && CLIPS.swing) { b.anim = "clip"; b.clip = "swing"; b.ct = 0; b.waggle = true; } actors.bat = b; }
         g.bases.forEach((id, i) => { if (id) { const r = getActor(); r.setLook(bl, who(id, btid)); r.pid = id; const bp = BASES[i + 1], nx = BASES[(i + 2) % 4]; const dx = nx[0] - bp[0], dy = nx[1] - bp[1], l = Math.hypot(dx, dy); r.place(bp[0] + dx / l * 2.6, bp[1] + dy / l * 2.6); r.faceTo(0, 9); r.anim = "ofready"; actors.run[i] = r; } });
@@ -875,9 +883,9 @@ function create(E) {
     // 구종별 구속 차이(km/h)와 꺾임(옆 m: + = 오른손 투수 기준 글러브 쪽, 아래 m)
     const PITCH = { "직구": [0, 0, 0.05], "슬라이더": [-11, 0.24, -0.12], "커터": [-6, 0.11, -0.04], "싱커": [-5, -0.15, -0.15], "체인지업": [-14, -0.08, -0.24], "포크": [-12, 0, -0.36], "커브": [-22, 0.12, -0.48] };
     let curPitch = { name: "직구", kmh: 142, bx: 0, bz: 0.05, pt: 0.44 };
-    function choosePitch(pid) {
-        const p = E.P(pid), h = p && E.hand ? E.hand(p) : null, list = h && h.pit ? h.pit : ["직구"], name = Math.random() < 0.52 ? "직구" : list[1 + Math.floor(Math.random() * (list.length - 1))] || "직구";
-        const d = PITCH[name] || PITCH["직구"], kmh = Math.round(((h && h.velo) || 142) + d[0] + (Math.random() - 0.5) * 4), sg = h && h.thr === "L" ? -1 : 1;
+    function choosePitch(pid, sel) {      // sel: 감독이 고른 구종 { name, kmh } (없으면 포수가 고름)
+        const p = E.P(pid), h = p && E.hand ? E.hand(p) : null, list = h && h.pit ? h.pit : ["직구"], name = sel ? sel.name : Math.random() < 0.52 ? "직구" : list[1 + Math.floor(Math.random() * (list.length - 1))] || "직구";
+        const d = PITCH[name] || PITCH["직구"], kmh = sel && sel.kmh ? sel.kmh : Math.round(((h && h.velo) || 142) + d[0] + (Math.random() - 0.5) * 4), sg = h && h.thr === "L" ? -1 : 1;
         curPitch = { name, kmh, bx: d[1] * sg, bz: d[2], pt: clamp(18.0 / (kmh / 3.6) * 1.06, 0.38, 0.58) };
     }
     function pitchFly(p0, p1, t0, t1) {       // 투구: 목표 지점은 그대로, 가는 길이 구종에 따라 휘어짐 (늦게 꺾이도록 2/3 지점에서 가장 벗어남)
@@ -886,26 +894,40 @@ function create(E) {
         return t1;
     }
     function hold(a, t) { once(t, () => { ballHolder = a; ballOn = false; if (!replaying) snd.glove(); }); }
-    function throwBall(a, to, t0, toActor) {        // 던지는 동작 + 공
+    function throwBall(a, to, t0, toActor, slow) {        // 던지는 동작 + 공
         const dur = 0.42; at(t0, t0 + dur, (u) => { a.anim = "throw"; a.u = u; a.faceTo(to[0], to[1]); });
-        const p = ppos(a), dist = Math.hypot(to[0] - p[0], to[1] - p[1]), tt = dist / 36 + 0.05, tr = t0 + dur * 0.6;
+        const p = ppos(a), dist = Math.hypot(to[0] - p[0], to[1] - p[1]), tt = dist / 36 + 0.05 + (slow || 0), tr = t0 + dur * 0.6;
         once(tr, () => { ballHolder = null; });
         const p0 = F(p[0], p[1], 1.8), p1 = F(to[0], to[1], 1.3);
-        fly(p0, p1, tr, tr + tt, dist * 0.035);
-        if (toActor) { once(tr, () => { toActor.catchBall = true; toActor.anim = "recv"; toActor.faceTo(p[0], p[1]); }); hold(toActor, tr + tt); once(tr + tt + 0.3, () => { toActor.catchBall = false; toActor.anim = "stand"; }); }
+        fly(p0, p1, tr, tr + tt, dist * 0.035 + (slow || 0) * 2.2);
+        if (toActor) { once(tr, () => { toActor.catchBall = true; toActor.anim = "recv"; toActor.faceTo(p[0], p[1]); }); once(tr + tt - 0.03, () => { toActor.anim = "recv"; toActor.faceTo(p[0], p[1]); }); hold(toActor, tr + tt); once(tr + tt + 0.3, () => { toActor.catchBall = false; toActor.anim = "stand"; }); }
         once(t0 + dur + 0.1, () => { a.anim = "stand"; });
         return tr + tt;
+    }
+    // v0.35 타자: 공을 기다릴 때는 늘 방망이를 든 준비 자세 (전에는 헛스윙 · 파울 뒤 방망이 없이 서 있었음)
+    function batReady(b) { if (!b || (b.anim === "clip" && b.clip === "swing" && b.waggle)) return; if (CLIPS && CLIPS.swing) { b.anim = "clip"; b.clip = "swing"; b.ct = 0; b.waggle = true; } else { b.anim = "bat"; b.u = 0; } b.reblend = true; }
+    function batTake(b, rel, hit) {      // 치지 않을 때: 스윙을 시작하려다 멈추고 공을 끝까지 봄
+        const SW = CLIPS && CLIPS.swing; if (!b || !SW) return; const top = Math.max(0.3, SW.key * 0.5);
+        at(rel, hit + 0.45, (u) => { b.waggle = false; b.anim = "clip"; b.clip = "swing"; const k = u < 0.45 ? smooth(u / 0.45) : 1 - smooth((u - 0.45) / 0.55); b.ct = 0.15 + (top - 0.15) * k; });
+        once(hit + 0.46, () => { if (b.anim === "clip") { b.waggle = true; b.reblend = true; } });
+    }
+    // 수비수가 공을 받을 자리(베이스)로 감. 도착 시각을 돌려줌
+    function goCover(a, pt, t, spd) { const tA = run(a, [pt], t, spd || 6.4, "recv"); once(tA, () => { a.anim = "recv"; a.faceTo(0, 0); }); return tA; }
+    // 받을 사람이 도착한 뒤에 공이 닿도록 던짐. after = 이보다 일찍 닿지 않게 (주자가 먼저 사는 장면)
+    function throwTo(a, cv, t0, tCover, after) {
+        const p = ppos(a), q = ppos(cv), dist = Math.hypot(q[0] - p[0], q[1] - p[1]), fl = dist / 36 + 0.05, want = Math.max(tCover === undefined ? 0 : tCover + 0.04, after || 0), slow = clamp(want - (t0 + 0.252 + fl), 0, dist / 23 - dist / 36);
+        return throwBall(a, q, Math.max(t0, want - fl - slow - 0.252), cv, slow);
     }
     function cut(t, mode, opt) { cuts.push(Object.assign({ t: t + tBase, mode }, opt || {})); if (mode !== "pitch") once(t, () => (H.low.style.opacity = 0)); }
 
     // 한 타석(또는 도루)을 장면으로 만든다. info: { ev, txt, before:{bases,outs,sc,inn,top}, after:{bases,outs,sc}, scored:[id], runs }
     // v0.26 경기 전체 보기: 타석 결과 앞의 공 하나하나(볼 · 스트라이크 · 헛스윙 · 파울)를 짧은 장면으로 보여 줌
-    function pitchOnly(kind, label, spd, last) {
+    function pitchOnly(kind, label, spd, last, sel) {
         return new Promise((res) => {
             if (!ready || !G) return res();
             speed = [1, 1.35, 1.8, 2.5][(spd || 1) - 1] || 1; clock = 0; rep = null; replaying = false; tasks = []; cuts = []; plan.clear(); snd.init(); tBase = 0;
             const f = actors.field, bat = actors.bat, P = f.P, C = f.C; if (!P || !C || !bat) return res();
-            cut(0, "pitch"); choosePitch(P.pid);
+            cut(0, "pitch"); choosePitch(P.pid, sel); batReady(bat); ballHolder = P; ballOn = false;
             const PC = CLIPS && CLIPS.pitch, SW = CLIPS && CLIPS.swing, pd = PC ? PC.dur : 1.5, relF = PC ? PC.key / PC.dur : 0.62, relPos = F(-0.3, 17.2, 1.9);
             for (const k in f) if (k !== "P" && k !== "C") f[k].anim = k.endsWith("F") ? "ofready" : "ready";
             const t0 = 0.35; at(t0, t0 + pd, (u) => { if (PC) { if (P.waggle) { P.waggle = false; P.reblend = true; } P.anim = "clip"; P.clip = "pitch"; P.ct = u * PC.dur; } else { P.anim = "pitch"; P.u = u; } });
@@ -914,7 +936,8 @@ function create(E) {
             const sayP = () => { const m = /(\d)볼 (\d)스트라이크/.exec(label); if (m && !replaying) cmt.pitch(kind, +m[1], +m[2], Math.abs(plate.x) > 0.3 ? (Math.sign(plate.x) === Math.sign(bat.pos[0]) ? "몸쪽" : "바깥쪽") : "", last); };
             const isBall = kind === "B", swing = kind === "W" || kind === "F";
             const plate = F(isBall ? (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.2) : (Math.random() - 0.5) * 0.3, 0.25, isBall ? 0.4 + Math.random() * 0.7 : 0.65 + Math.random() * 0.4);
-            if (swing && SW) { const s0 = Math.max(0.02, hit - SW.key); at(s0, Math.min(s0 + SW.dur, hit + 0.35), (u) => { if (bat.waggle) { bat.waggle = false; bat.reblend = true; } bat.anim = "clip"; bat.clip = "swing"; bat.ct = u * Math.min(SW.dur, hit + 0.35 - s0); }); once(hit + 0.5, () => { bat.anim = "stand"; bat.waggle = true; bat.reblend = true; }); }
+            if (swing && SW) { const s0 = Math.max(0.02, hit - SW.key); at(s0, Math.min(s0 + SW.dur, hit + 0.35), (u) => { if (bat.waggle) { bat.waggle = false; bat.reblend = true; } bat.anim = "clip"; bat.clip = "swing"; bat.ct = u * Math.min(SW.dur, hit + 0.35 - s0); }); once(hit + 0.85, () => batReady(bat)); }
+            else if (!swing) batTake(bat, rel, hit);
             if (kind === "F") {      // 파울: 방망이에 스치고 뒤쪽 그물이나 옆으로 튐
                 pitchFly(relPos, plate, rel, hit); once(hit, () => { if (!replaying) snd.bat(false); });
                 const sd = Math.random() < 0.5 ? -1 : 1, back = Math.random() < 0.55, p1 = back ? F(sd * (2 + Math.random() * 6), -16, 3 + Math.random() * 3) : (() => { const x = 22 + Math.random() * 14; return F(sd * x, x * (0.35 + Math.random() * 0.4), 0.3); })();
@@ -922,10 +945,11 @@ function create(E) {
                 if (!back) cut(hit + 0.15, "wide", { fov: 16, tgt: [p1.x * 0.6, -p1.z * 0.6] });
                 once(hit + 0.3, () => { result(label, 1500); sayP(); });
             } else {
-                pitchFly(relPos, plate.clone().setZ(Math.max(0.35, plate.z)), rel, hit + 0.05); once(rel + 0.1, () => (C.catchBall = true)); hold(C, hit + 0.05);
+                pitchFly(relPos, plate.clone().setZ(1.2), rel, hit + 0.05); once(rel + 0.1, () => (C.catchBall = true)); hold(C, hit + 0.05);
                 once(hit + 0.25, () => { result(label, 1500); sayP(); });
+                const tb = throwBall(C, FPOS.P, hit + 0.8, null, 0.35); once(tb, () => { ballHolder = P; ballOn = false; C.catchBall = false; C.anim = "catcher"; });      // 포수가 투수에게 공을 돌려줌
             }
-            playing = { end: hit + (kind === "F" ? 2.4 : 1.9), res, keep: true };
+            playing = { end: hit + (kind === "F" ? 2.4 : 2.1), res, keep: true };
         });
     }
     function play(info, spd) {
@@ -942,15 +966,18 @@ function create(E) {
                 tBase = tW + 0.9;
             }
             pendingChange = null;
-            cut(0, "pitch"); choosePitch(P.pid);
+            cut(0, "pitch"); choosePitch(P.pid, info.pitch); batReady(bat); ballHolder = P; ballOn = false;
             // 해설이 화면과 같은 말을 하도록, 장면에 쓸 값(잡는 수비수 · 타구 방향 · 헛스윙 여부)을 먼저 정함
+            const X = info.x || {};
             { const r = Math.random, pre = info.pre = { r: r() };
-                if (ev === "GO" || ev === "E") pre.fld = ["SS", "2B", "3B", "1B", "SS", "2B"][Math.floor(r() * 6)];
-                else if (ev === "BUNT") pre.fld = r() < 0.5 ? "P" : "3B";
+                if (X.fine) { pre.fld = X.fine.pos; pre.deep = ev === "FO"; }
+                else if (X.infh) pre.fld = r() < 0.55 ? "SS" : "3B";
+                else if (ev === "GO" || ev === "E") pre.fld = (/병살/.test(info.txt) ? ["SS", "2B", "3B", "SS", "2B", "1B", "P"] : ["SS", "2B", "3B", "1B", "SS", "2B", "3B", "1B", "P"])[Math.floor(r() * (/병살/.test(info.txt) ? 7 : 9))];
+                else if (ev === "BUNT") pre.fld = ["P", "3B", "1B", "C"][Math.floor(r() * (/선행/.test(info.txt) ? 2 : 4))];
                 else if (ev === "FO") { pre.deep = /희생/.test(info.txt) || r() < 0.72; pre.fld = pre.deep ? ["LF", "CF", "RF"][Math.floor(r() * 3)] : ["1B", "2B", "SS", "3B"][Math.floor(r() * 4)]; }
                 else if (ev === "HR") { pre.deg = (r() - 0.5) * 70; }
                 else if (ev === "1B" || ev === "2B" || ev === "3B") { const gaps = ev === "1B" ? [-30, -12, 0, 12, 30] : [-40, -22, 22, 40, -43, 43]; pre.deg = gaps[Math.floor(pre.r * gaps.length)]; }
-                else if (ev === "K") pre.swing = r() < 0.6;
+                else if (ev === "K") pre.swing = info.kSwing !== undefined ? info.kSwing : r() < 0.6;
                 if (pre.deg !== undefined) pre.side = pre.deg <= -20 ? ["LF"] : pre.deg < -8 ? ["LF", "CF"] : pre.deg <= 8 ? ["CF"] : pre.deg < 20 ? ["CF", "RF"] : ["RF"]; }
             curInfo = info; cmt.warm(); if (dom.isConnected) { info.batId = bat ? bat.pid : 0; cmt.ready(info, G, ev === "SB" || ev === "PO" ? null : curPitch); }
             const PC = CLIPS && CLIPS.pitch, SW = CLIPS && CLIPS.swing, BU = CLIPS && CLIPS.bunt, pd = PC ? PC.dur : 1.5, relF = PC ? PC.key / PC.dur : 0.62, relPos = F(-0.3, 17.2, 1.9);
@@ -960,23 +987,25 @@ function create(E) {
             const dest = (id, from) => { const i = B1.indexOf(id); if (i >= 0) return i + 1; if (info.scored.includes(id)) return 4; return sideChanged ? from : -1; };   // -1 = 아웃
             // --- 도루 ---
             if (ev === "SB") {
-                const r = actors.run[0], ok = B1[1] === (r && r.pid), tp = 0.9;
+                const fr = X.steal || 0, to = fr + 2, r = actors.run[fr], ok = /성공/.test(info.txt), tp = 0.9;
                 pitchAnim(0.1);
                 const rel = 0.1 + pd * relF; once(rel, () => { ballHolder = null; if (PC) relPos.copy(P.handPos("R")); });
-                pitchFly(relPos, F(0.3, 0.3, 0.9), rel, rel + 0.46); hold(C, rel + 0.46);
-                if (r) { const tR = run(r, [BASES[2]], rel - 0.5, 8.2, "slide"); at(tR - 0.42, tR, () => { r.anim = "slide"; }); once(tR - 0.42, () => snd.slide()); if (ok) once(tR + 0.7, () => { r.anim = "stand"; }); }
-                const cov = f.SS || f["2B"]; if (cov) run(cov, [[-0.8, 2 * D - 0.6]], rel - 0.3, 6.5, "recv");
-                cut(rel + 0.5, "wide", { fov: 11, tgt: [0, 34] });
-                const tA = throwBall(C, [-0.6, 2 * D - 0.4], rel + 0.75, cov);
+                pitchFly(relPos, F(0.3, -1.1, 0.9), rel, rel + 0.46); hold(C, rel + 0.46); batTake(bat, rel, rel + 0.46);
+                const cov = fr ? f["3B"] || f.SS : (bat && bat.left ? f.SS : f["2B"]) || f.SS || f["2B"], natT = rel - 0.5 + 24.83 / 8.2; let tA = rel + 2.1;
+                if (cov) { const tc = goCover(cov, fr ? [-D + 0.6, D - 0.3] : [-0.7, 2 * D - 0.7], rel - 0.35, 6.8); tA = throwTo(C, cov, rel + 0.72, tc, ok ? natT - 0.12 : natT - 0.5); }
+                // 성공이면 주자가 태그보다 먼저, 실패면 태그가 먼저 (전에는 공이 먼저 와도 세이프인 장면이 있었음)
+                if (fr && actors.run[0]) run(actors.run[0], [BASES[2]], rel - 0.3, 7.8, "stand");
+                if (r) { const tR = ok ? Math.min(natT, tA + 0.12) : Math.max(natT, tA + 0.42); run(r, [BASES[to]], rel - 0.5, 24.83 / (tR - rel + 0.5), "slide"); at(tR - 0.42, tR, () => { r.anim = "slide"; }); once(tR - 0.42, () => snd.slide()); if (ok) once(tR + 0.7, () => { r.anim = "stand"; }); }
+                cut(rel + 0.5, "wide", { fov: 11, tgt: fr ? [-D + 3, D + 2] : [0, 34] });
                 if (cov) { once(tA + 0.31, () => { cov.anim = "tag"; }); once(tA + 1.0, () => { cov.anim = "stand"; }); }
-                once(tA + 0.1, () => { result(info.txt); if (!ok && r) r.anim = "stand"; });
-                return finish(Math.max(tA, tp) + 1.6, res);
+                once(tA + 0.35, () => { result(info.txt); }); once(tA + 1.1, () => { if (!ok && r) r.anim = "stand"; });
+                return finish(Math.max(tA, tp) + 1.8, res);
             }
             if (ev === "WP") {       // 폭투: 공이 포수 옆으로 빠지고 주자가 한 베이스씩
                 pitchAnim(0.1); const rel = 0.1 + pd * relF, pt = curPitch.pt; once(rel, () => { ballHolder = null; if (PC) relPos.copy(P.handPos("R")); });
                 const side = Math.random() < 0.5 ? 1 : -1, d0 = F(1.5 * side, -0.4, 0.08), d1 = F(3.6 * side, -9.5, 0.08);
                 pitchFly(relPos, d0, rel, rel + pt); fly(d0, d1, rel + pt, rel + pt + 1.0, 0.35, 2);
-                run(C, [[3.2 * side, -8.6]], rel + pt + 0.15, 5.6, "scoop"); hold(C, rel + pt + 1.75);
+                batTake(bat, rel, rel + pt); run(C, [[3.2 * side, -8.6]], rel + pt + 0.15, 5.6, "scoop"); hold(C, rel + pt + 1.75);
                 B0.forEach((id, i) => { const r = actors.run[i]; if (r) { const d = dest(id, i + 1); if (d > i + 1) run(r, basePath(i + 1, d), rel + pt + 0.1, 7.6, "stand"); } });
                 cut(rel + pt + 0.15, "wide", { fov: 17, tgt: [0, 8] }); once(rel + pt + 0.5, () => result(info.txt, 2600));
                 return finish(rel + pt + 3.4, res);
@@ -985,7 +1014,7 @@ function create(E) {
                 const r = actors.run[0], b1 = f["1B"];
                 if (b1) run(b1, [[D - 0.7, D + 0.5]], 0.05, 6.5, "recv");
                 once(0.2, () => { P.waggle = false; P.reblend = true; }); const tA = throwBall(P, [D - 0.6, D + 0.4], 0.45, b1);
-                if (r) { const tR = run(r, [BASES[1]], 0.5, 5.2, "slide"); at(Math.max(0.5, tR - 0.4), tR + 0.9, () => { r.anim = "slide"; }); once(0.6, () => snd.slide()); }
+                if (r) { const tR = tA + 0.45; run(r, [BASES[1]], tA - 0.35, 2.6 / 0.8, "slide"); at(tR - 0.4, tR + 0.9, () => { r.anim = "slide"; }); once(tR - 0.4, () => snd.slide()); }
                 if (b1) { once(tA + 0.31, () => { b1.anim = "tag"; }); }
                 cut(0.25, "wide", { fov: 9, tgt: [D, D] }); once(tA + 0.35, () => result(info.txt, 2400));
                 return finish(tA + 2.2, res);
@@ -993,18 +1022,34 @@ function create(E) {
             // --- 투구 ---
             const t0 = 0.5; pitchAnim(t0);
             const rel = t0 + pd * relF, pt = curPitch.pt, hit = rel + pt, bx = (Math.random() - 0.5) * 0.3, bh = 0.65 + Math.random() * 0.4;
-            const isBall = ev === "BB", plate = F(isBall ? 0.55 : bx, 0.25, isBall ? 0.45 : bh);
+            const isBall = ev === "BB" || ev === "HBP", plate = F(isBall ? 0.55 : bx, 0.25, isBall ? 0.45 : bh);
             once(rel, () => { ballHolder = null; if (PC) relPos.copy(P.handPos("R")); });
             const inPlay = ["1B", "2B", "3B", "HR", "GO", "FO", "BUNT", "E"].includes(ev);
-            const swing = inPlay || (ev === "K" && info.pre.swing);
+            const swing = inPlay || ((ev === "K" || ev === "KD") && (info.pre.swing || X.hnr || ev === "KD"));
             const clipTo = (c, name, end) => { const s = Math.max(0.02, hit - c.key), e = Math.min(s + c.dur, end); at(s, e, (u) => { if (bat.anim === "run") return; if (bat.waggle) { bat.waggle = false; bat.reblend = true; } bat.anim = "clip"; bat.clip = name; bat.ct = u * (e - s); }); };
             if (ev === "BUNT") { if (BU) clipTo(BU, "bunt", hit + 0.25); else at(rel - 0.5, rel, (u) => { bat.anim = "bunt"; }); }
             else if (swing) { if (SW) clipTo(SW, "swing", inPlay ? hit + 0.3 : 99); else at(hit - 0.26, hit + 0.3, (u) => { bat.anim = "bat"; bat.u = kf(u, [[0, 0.05], [0.46, 0.5], [1, 1]]); }); }
-            else if (!SW) at(rel - 0.4, rel, (u) => { bat.anim = "bat"; bat.u = 0.3 * u; });
+            else if (SW) batTake(bat, rel, hit); else at(rel - 0.4, rel, (u) => { bat.anim = "bat"; bat.u = 0.3 * u; });
+            if (ev === "KD") {      // v0.36 낫아웃: 공이 포수 앞으로 튀고, 타자는 1루로 뜀
+                const sd = Math.random() < 0.5 ? -1 : 1, q = [sd * 2.6, 0.9]; pitchFly(relPos, F(0.2 * sd, -0.7, 0.12), rel, hit + 0.04); fly(F(0.2 * sd, -0.7, 0.12), F(q[0], q[1], 0.06), hit + 0.04, hit + 0.75, 0.5, 2);
+                once(hit + 0.3, () => result("삼진! 그런데 공이 빠졌습니다", 1500)); cut(hit + 0.35, "wide", { fov: 11, tgt: [7, 7] });
+                const tC = Math.max(run(C, [q], hit + 0.45, 4.6, "scoop"), hit + 0.8); hold(C, tC + 0.05); once(hit + 0.4, () => { bat.anim = "stand"; bat.bat.visible = false; });
+                const nat = hit + 0.75 + 27.6 / 7.4, a1 = f["1B"], t1 = a1 ? goCover(a1, [D - 0.45, D + 0.35], hit + 0.3) : 0; let t = tC + 0.6; if (a1) t = throwTo(C, a1, tC + 0.4, t1, X.safe ? nat + 0.16 : 0);
+                const tB = X.safe ? nat : Math.max(nat, t + 0.18); run(bat, [[1.2, 1.6], [D + 0.3, D - 0.2]], hit + 0.75, 27.2 / (tB - hit - 0.75), "stand"); run(bat, [[D + 4.2, D + 3.6]], tB, 5.5, "stand");
+                B0.forEach((id, i) => { const r = actors.run[i]; if (r) { const d = dest(id, i + 1); if (d > i + 1) run(r, basePath(i + 1, d), hit + 0.5, 7.2, "stand"); } });
+                once(Math.max(t, X.safe ? tB : 0) + 0.12, () => result(info.txt)); return finish(Math.max(t, tB) + 1.7, res);
+            }
             if (!inPlay) {      // 삼진 · 볼넷
-                pitchFly(relPos, plate.clone().setZ(1.3), rel, hit + 0.05); once(rel + 0.1, () => (C.catchBall = true)); hold(C, hit + 0.05);
+                if (ev === "HBP") { const hp = F(bat.pos[0] * 0.86, bat.pos[1] + 0.05, 1.05); pitchFly(relPos, hp, rel, hit); fly(hp, F(bat.pos[0] * 0.55, 1.6, 0.06), hit, hit + 0.6, 0.35, 2); once(hit, () => { shake = 0.4; if (!replaying) snd.glove(); bat.waggle = false; bat.anim = "stand"; bat.reblend = true; }); }
+                else { pitchFly(relPos, plate.clone().setZ(1.3), rel, hit + 0.05); once(rel + 0.1, () => (C.catchBall = true)); hold(C, hit + 0.05); }
+                if (X.hnr && ev === "K" && actors.run[0]) {      // 치고 달리기 헛스윙: 뛰던 주자를 2루에서 승부
+                    const r = actors.run[0], ok = !!X.adv, cov = f["2B"] || f.SS, nat = rel - 0.2 + 24.83 / 8.0; let tA = nat; once(hit + 0.25, () => result("삼진", 900)); once(hit + 0.4, () => { bat.anim = "stand"; });
+                    if (cov) { const tc = goCover(cov, [-0.7, 2 * D - 0.7], rel - 0.1, 6.8); tA = throwTo(C, cov, hit + 0.32, tc, ok ? nat - 0.12 : nat - 0.5); once(tA + 0.31, () => { cov.anim = "tag"; }); }
+                    const tR = ok ? Math.min(nat, tA + 0.12) : Math.max(nat, tA + 0.42); run(r, [BASES[2]], rel - 0.2, 24.83 / (tR - rel + 0.2), "slide"); at(tR - 0.42, tR, () => { r.anim = "slide"; }); once(tR - 0.42, () => snd.slide()); once(tR + 0.8, () => { r.anim = "stand"; }); if (cov) once(tA + 1.1, () => { cov.anim = "stand"; });
+                    cut(hit + 0.3, "wide", { fov: 11, tgt: [0, 34] }); once(tA + 0.38, () => result(info.txt)); return finish(Math.max(tA, tR) + 1.7, res);
+                }
                 once(hit + 0.25, () => result(info.txt));
-                if (ev === "BB") {
+                if (ev === "BB" || ev === "HBP") {
                     once(hit + 0.6, () => { bat.anim = "stand"; }); run(bat, [[1.5, 2.2], BASES[1]], hit + 0.9, 5.2, "stand", true);
                     B0.forEach((id, i) => { const r = actors.run[i]; if (r) { const d = dest(id, i + 1); if (d > i + 1) run(r, basePath(i + 1, d), hit + 1.0, 5.0, "stand", true); } });
                     cut(hit + 1.2, "wide", { fov: 20, tgt: [6, 10] });
@@ -1022,40 +1067,60 @@ function create(E) {
             let tEnd = hit + 2, outAt = null;
             const fielders = ["1B", "2B", "SS", "3B", "LF", "CF", "RF"].filter((k) => f[k]);
             const nearest = (pt, list) => list.slice().sort((a, b) => Math.hypot(FPOS[a][0] - pt[0], FPOS[a][1] - pt[1]) - Math.hypot(FPOS[b][0] - pt[0], FPOS[b][1] - pt[1]))[0];
-            const runners = () => { B0.forEach((id, i) => { const r = actors.run[i]; if (!r) return; const d = dest(id, i + 1); if (d > i + 1) tEnd = Math.max(tEnd, run(r, basePath(i + 1, d), hit + 0.25, 7.6, "stand") + 0.5); else if (d === -1) r.out = true; }); };
-            const toFirst = (extra) => { const d = dest(bat.pid, 0); const n = extra !== undefined ? extra : (d > 0 ? d : 1); once(hit + 0.28, () => (bat.bat.visible = false)); const t = run(bat, [[1.2, 1.6]].concat(basePath(0, n)).concat(d === -1 || n === 1 ? [[D + 5, D + 5]] : []), hit + 0.32, 7.4, "stand"); return t; };
-            const cover = (who, base, t) => { if (!f[who]) return null; run(f[who], [[BASES[base][0] + (base === 1 ? -0.5 : 0), BASES[base][1] + (base === 1 ? 0.3 : -0.5)]], t, 6.2, "reach"); return f[who]; };
-            if (ev === "GO" || ev === "BUNT" || ev === "E") {
+            // v0.35 주자: 살아남는 주자는 간 곳까지, 아웃되는 주자는 노리던 베이스까지, 2사면 맞는 순간 모두 뜀. 도착 시각을 돌려줌
+            const TG = X.tag && B0.indexOf(X.tag.id) >= 0 ? X.tag : null, early = (i) => (X.hnr && i === 0 ? rel - 0.15 : hit + 0.25);      // TG: 이 장면에서 태그아웃되는 주자
+            const goal = (id, i) => { const d = dest(id, i + 1); if (d === -1) return i + 2; if (d > i + 1) return d; if (info.scored.includes(id)) return 4; return sideChanged && B1.indexOf(id) < 0 && ev !== "FO" ? i + 2 : i + 1; };
+            const runTo = (i, d, spdR, late) => { const r = actors.run[i], pts = basePath(i + 1, d); let len = 0, p = ppos(r); for (const q of pts) { len += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; } const s0 = early(i), nat = s0 + len / (spdR || 7.6), tR = Math.max(nat, late || 0); run(r, pts, s0, len / (tR - s0), "stand"); return tR; };
+            const tagHome = (tt, i) => { const r = actors.run[i], tR = runTo(i, 4, 8.1, tt + 0.42); at(tR - 0.4, tR + 0.9, () => { r.anim = "slide"; }); once(tR - 0.4, () => snd.slide()); once(tt + 0.31, () => { C.anim = "tag"; C.faceTo(-3, 3); }); once(tt + 1.3, () => { C.anim = "stand"; }); once(tR + 0.08, () => result(info.txt, 3000)); tEnd = Math.max(tEnd, tR + 1.8); return tR; };
+            const runners = (skip) => { const arr = [0, 0, 0]; B0.forEach((id, i) => { if (!actors.run[i] || i === skip || (TG && TG.from === i && TG.to === 4)) return; const d = goal(id, i); if (d > i + 1) { arr[i] = runTo(i, d, d - i > 2 ? 8.3 : 7.8); if (!sideChanged || info.scored.includes(id)) tEnd = Math.max(tEnd, arr[i] + 0.5); } }); return arr; };
+            // 타자 주자: n 루까지. late = 아웃이면 공보다 늦게 닿도록 하는 시각
+            const batRun = (n, late, safe) => { once(hit + 0.28, () => (bat.bat.visible = false)); const pts = [[1.2, 1.6], [D + 0.3, D - 0.2]].concat(basePath(1, n)); let len = 0, p = ppos(bat); for (const q of pts) { len += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
+                const tR = Math.max(hit + 0.32 + len / 7.4, late || 0), v = len / (tR - hit - 0.32); run(bat, pts, hit + 0.32, v, "stand"); if (n === 1) { const t2 = run(bat, [[D + 4.2, D + 3.6]], tR, v * 0.8, "stand"); if (safe) run(bat, [[D + 0.2, D - 0.2]], t2 + 0.15, 2.6, "stand", "walk"); } return tR; };
+            const BAG = [null, [D - 0.45, D + 0.35], [0, 2 * D - 0.55], [-D + 0.5, D - 0.1]];
+            const coverBag = (who, base, t, v) => (f[who] ? { a: f[who], t: goCover(f[who], BAG[base], t, v) } : null);
+            const relay = (from, c, t, after) => (c ? throwTo(from, c.a, t, c.t, after) : t);
+            if (ev === "GO" || ev === "BUNT" || ev === "E" || X.infh) {
                 const dp = /병살/.test(info.txt), bunt = ev === "BUNT";
-                const who = f[info.pre.fld] ? info.pre.fld : "SS";
-                const fa = f[who] || f.SS, base = FPOS[who] || FPOS.SS;
-                const tgt = bunt ? [who === "P" ? 1.5 : -5, 7] : [base[0] + (Math.random() - 0.5) * 7, base[1] - 3 - Math.random() * 3];
-                const dist = Math.hypot(tgt[0], tgt[1]), tb = dist / (bunt ? 9 : 30) + 0.1;
-                fly(c0, F(tgt[0], tgt[1], 0.12), hit, hit + tb, bunt ? 0.25 : 0.7, bunt ? 3 : 2.5);
-                cut(hit + 0.12, "wide", { fov: bunt ? 9 : 10 });
-                run(fa, [tgt], hit + 0.1, 6.4, "scoop"); hold(fa, hit + tb + 0.05);
-                runners(); const tb1 = toFirst();
-                const b1 = who === "1B" ? cover("2B", 1, hit + 0.2) : cover("1B", 1, hit + 0.15);
-                let t = hit + tb + 0.3;
-                if (ev === "E") {       // 실책: 공을 흘리고 다시 주워 던지지만 늦음
+                const who = f[info.pre.fld] ? info.pre.fld : "SS", fa = f[who], base = ppos(fa), out1 = !X.infh && !bunt && ev !== "E" || bunt && !/선행/.test(info.txt);
+                const tgt = bunt ? ({ P: [1.5, 7.5], C: [0.9, 3.2], "3B": [-5.5, 8], "1B": [5.8, 8.2] })[who] : who === "P" ? [(Math.random() - 0.5) * 4, 14.5] : who === "1B" ? [(ev === "E" ? 12 : 15) + Math.random() * 3.5, 19 + Math.random() * 3.5] : X.fine ? [base[0] + (Math.random() < 0.5 ? -1 : 1) * 5.2, base[1] - 1.5] : [base[0] + (Math.random() - 0.5) * 7, base[1] - (X.infh ? 6 : 3) - Math.random() * 3];
+                const dist = Math.hypot(tgt[0], tgt[1]), lag = who === "P" ? 0.3 : who === "C" ? 0.25 : 0.1, tF = run(fa, [tgt], hit + lag, who === "P" || who === "C" ? 5.6 : 6.6, "scoop"), tb = Math.max(dist / (bunt ? 9 : 30) + 0.1, tF - hit);      // 공이 야수에게 끌려오듯 튀던 것 고침
+                fly(c0, F(tgt[0], tgt[1], 0.12), hit, hit + tb, bunt ? 0.25 : 0.7, bunt ? 3 : 2.5); once(hit + tb, () => fa.faceTo(0, 0));
+                cut(hit + 0.12, "wide", { fov: bunt ? 9 : 10 }); hold(fa, hit + tb + 0.05);
+                let t = hit + tb + 0.3; if (X.fine) { at(hit + tb - 0.22, hit + tb + 0.45, () => { fa.anim = "dive"; }); once(hit + tb + 0.46, () => { fa.anim = "scoop"; }); t += 0.5; }      // 다이빙한 뒤 일어나 던짐
+                // 1루는 반드시 누군가 밟고 받음: 1루수, 1루수가 잡았으면 투수가 들어오거나(3-1) 직접 밟음. 번트를 1루수가 잡으면 2루수가 들어옴
+                const solo = who === "1B" && !bunt && !dp && ev !== "E" && Math.random() < 0.5;
+                const c1 = solo ? null : who === "1B" ? (bunt ? coverBag("2B", 1, hit - 0.1, 7.2) : coverBag("P", 1, hit + 0.35, 7.0)) : coverBag("1B", 1, hit + 0.15);
+                const c2 = dp ? coverBag(who === "SS" || who === "3B" || (who === "P" && Math.random() < 0.5) ? "2B" : "SS", 2, hit + 0.1, 6.8) : null;
+                if (X.infh) {      // v0.36 내야안타: 송구보다 타자가 조금 빠름
+                    runners(); const tB = batRun(1, 0, true); t = relay(fa, c1, t, tB + 0.14); once(t + 0.12, () => result(info.txt)); tEnd = Math.max(tEnd, t + 1.5);
+                } else if (ev === "E") {       // 실책: 공을 흘리고 다시 주워 던지지만 늦음
                     const bp = [tgt[0] + 1.3, tgt[1] - 0.9]; once(hit + tb + 0.22, () => { ballHolder = null; });
                     fly(F(tgt[0], tgt[1], 0.45), F(bp[0], bp[1], 0.08), hit + tb + 0.22, hit + tb + 0.8, 0.45, 2); run(fa, [bp], hit + tb + 0.42, 4.6, "scoop"); hold(fa, hit + tb + 1.05); t += 1.15;
+                    runners(); const tB = batRun(1, 0, true); if (c1 && !sideChanged) relay(fa, c1, t, tB + 0.18); once(hit + tb + 0.5, () => result(info.txt)); tEnd = Math.max(tEnd, tB + 0.9);
+                } else if (out1) {
+                    if (dp && c2) { t = relay(fa, c2, t); const t2 = t; once(t2, () => result("2루 포스 아웃", 900)); if (actors.run[0]) runTo(0, 2, 7.6, t2 + 0.25); t = relay(c2.a, c1, t2 + 0.22); runners(0); }
+                    else { runners(); if (solo) { t = run(fa, [BAG[1]], hit + tb + 0.2, 5.8, "stand"); once(t, () => fa.faceTo(0, 0)); } else t = relay(fa, c1, t); }
+                    const tB = batRun(1, t + 0.16); once(t + 0.1, () => result(info.txt)); tEnd = Math.max(tEnd, t + 1.5, Math.min(tB + 0.6, t + 2.2));
+                } else {      // 번트 실패: 앞선 주자가 다음 베이스에서 아웃
+                    const li = [2, 1, 0].find((i) => actors.run[i] && dest(B0[i], i + 1) === -1), L = li === undefined ? 0 : li, cv = L === 0 ? coverBag("SS", 2, hit + 0.05, 6.8) : coverBag(who === "3B" ? "SS" : "3B", 3, hit - 0.1, 6.9);
+                    t = relay(fa, cv, t); if (actors.run[L]) runTo(L, L + 2, 7.6, t + 0.22); runners(L); const tB = batRun(1, 0, true); once(t + 0.1, () => result(info.txt)); tEnd = Math.max(tEnd, t + 1.5, tB + 0.6);
                 }
-                if (dp && actors.run[0]) { const cv = who === "SS" ? cover("2B", 2, hit + 0.2) : cover("SS", 2, hit + 0.2); t = throwBall(fa, [0, 2 * D - 0.5], t, cv); once(t, () => result("2루 포스 아웃", 900)); t = throwBall(cv || fa, [D - 0.5, D + 0.3], t + 0.3, b1); }
-                else if (dest(bat.pid, 0) === -1 || sideChanged) t = throwBall(fa, [D - 0.5, D + 0.3], t, b1);
-                else { const lead = [2, 1, 0].find((i) => actors.run[i] && actors.run[i].out); if (lead !== undefined) { const cv = cover(lead === 0 ? "SS" : "3B", lead + 2, hit + 0.2); t = throwBall(fa, BASES[(lead + 2) % 4], t, cv); } }
-                once(t + 0.1, () => result(info.txt)); tEnd = Math.max(tEnd, t + 1.5, Math.min(tb1, t + 2.2));
             } else if (ev === "FO") {
                 const deep = info.pre.deep, who = f[info.pre.fld] ? info.pre.fld : fielders[0];
-                const fa = f[who], base = FPOS[who], tgt = [base[0] + (Math.random() - 0.5) * (deep ? 22 : 8), base[1] + (Math.random() - 0.5) * (deep ? 18 : 6)];
-                const hang = deep ? 4.2 : 3.2, apex = deep ? 26 : 22;
-                fly(c0, F(tgt[0], tgt[1], 1.9), hit, hit + hang, apex);
+                const fa = f[who], base = ppos(fa), fk = X.fine && X.fine.k, wd = Math.atan2(base[0], base[1]) / DEG, wq = dirPt(wd + (Math.random() - 0.5) * 6, wallR(wd) - 1.3), tgt = fk === "wall" ? wq : fk === "dive" ? [base[0] + (Math.random() < 0.5 ? -1 : 1) * 9, base[1] - 13] : [base[0] + (Math.random() - 0.5) * (deep ? 22 : 8), base[1] + (Math.random() - 0.5) * (deep ? 18 : 6)];
+                const hang = fk === "dive" ? 2.7 : deep ? 4.2 : 3.2, apex = fk === "dive" ? 9 : deep ? 26 : 22;
+                fly(c0, F(tgt[0], tgt[1], fk === "dive" ? 0.45 : fk === "wall" ? 2.3 : 1.9), hit, hit + hang, apex);
                 cut(hit + 0.15, "wide", { fov: deep ? 22 : 16 }); cut(hit + hang * 0.5, "wide", { fov: deep ? 7 : 9, on: fa });
-                const tr = run(fa, [tgt], hit + 0.35, 7.2, "reach"); once(Math.max(tr, hit + hang - 0.8), () => { fa.anim = "reach"; fa.catchBall = true; }); hold(fa, hit + hang);
-                toFirst(1);
-                once(hit + hang + 0.15, () => result(info.txt)); tEnd = hit + hang + 1.6;
-                B0.forEach((id, i) => { const r = actors.run[i]; if (!r) return; const d = dest(id, i + 1); if (d > i + 1) tEnd = Math.max(tEnd, run(r, basePath(i + 1, d), hit + hang + 0.1, 7.8, "stand") + 0.6); });
-                if (info.runs) { cut(hit + hang + 0.5, "wide", { fov: 16, tgt: [-6, 6] }); throwBall(fa, [0, 12], hit + hang + 0.35, null); }
+                const fd = Math.hypot(tgt[0] - base[0], tgt[1] - base[1]), tr = run(fa, [tgt], hit + 0.3, Math.max(7.2, fd / (hang - 0.35)), "reach"); if (fk === "dive") { at(hit + hang - 0.24, hit + hang + 0.75, () => { fa.anim = "dive"; fa.catchBall = true; }); once(hit + hang + 0.76, () => { fa.anim = "stand"; }); } else once(Math.max(tr, hit + hang - 0.8), () => { fa.anim = "reach"; fa.catchBall = true; }); hold(fa, hit + hang);
+                once(hit + 0.28, () => (bat.bat.visible = false)); run(bat, [[1.2, 1.6], deep ? [D + 0.3, D - 0.2] : [D * 0.7, D * 0.7]], hit + 0.32, 6.6, "stand", true);
+                once(hit + hang + 0.15, () => (TG ? result("뜬공 아웃", 1300) : result(info.txt))); tEnd = hit + hang + (fk ? 2.1 : 1.6); let tH = 0;
+                if (TG && TG.to === 4 && C) { cut(hit + hang + 0.5, "wide", { fov: 16, tgt: [-6, 6] }); const tc = goCover(C, [0.4, 0.6], hit + hang - 0.4, 4), tt = throwTo(fa, C, hit + hang + 0.3, tc, hit + hang + 0.1 + 27.4 / 8.1 - 0.3), r = actors.run[2]; run(r, [BASES[3].slice()], hit + 0.4, 6, "stand"); const t9 = tt + 0.42, s9 = hit + hang + 0.1; run(r, [BASES[0].slice()], s9, 27.43 / (t9 - s9), "stand"); at(t9 - 0.4, t9 + 0.9, () => { r.anim = "slide"; }); once(t9 - 0.4, () => snd.slide()); once(tt + 0.31, () => { C.anim = "tag"; C.faceTo(-3, 3); }); once(t9 + 0.08, () => result(info.txt, 3000)); tEnd = Math.max(tEnd, t9 + 1.8); }      // v0.36 태그업했지만 홈에서 아웃
+                if (TG && TG.to === 1 && f["1B"]) { const cb = who === "1B" ? P : f["1B"], c1 = goCover(cb, [D - 0.45, D + 0.35], hit + 0.3), tt = throwTo(fa, cb, hit + hang + 0.3, c1), r = actors.run[0]; run(r, [[D * 0.35, D * 1.65]], rel, 7, "stand"); const s9 = Math.max(hit + hang - 0.3, rel + 2.2), t9 = Math.max(s9 + 1.6, tt + 0.3); run(r, [BASES[1].slice()], s9, 18 / (t9 - s9), "stand"); cut(hit + hang + 0.4, "wide", { fov: 11, tgt: [D, D] }); once(tt + 0.15, () => result(info.txt, 2600)); tEnd = Math.max(tEnd, t9 + 1.3); }      // 치고 달리기 뜬공: 돌아오지 못함
+                B0.forEach((id, i) => { const r = actors.run[i]; if (!r || (TG && TG.from === i)) return; const d = dest(id, i + 1);
+                    if (d > i + 1) { const tr2 = run(r, basePath(i + 1, d), hit + hang + 0.1, 8.0, "stand"); if (d === 4) tH = tr2; tEnd = Math.max(tEnd, tr2 + 0.6); }
+                    else if (info.before.outs === 2) run(r, basePath(i + 1, i + 2), hit + 0.25, 7.4, "stand");      // 2사: 맞는 순간 뜀
+                    else { const bp = BASES[i + 1], nx = BASES[(i + 2) % 4], l = Math.hypot(nx[0] - bp[0], nx[1] - bp[1]), k = i === 2 ? 0 : deep ? 8 : 4.5, q = [bp[0] + (nx[0] - bp[0]) / l * k, bp[1] + (nx[1] - bp[1]) / l * k]; if (k) run(r, [q], hit + 0.4, 4.2, "ofready", true); run(r, [bp.slice()], i === 2 ? hit + 0.4 : hit + hang + 0.05, 6.2, "stand"); } });      // 잡히는지 보고 원래 베이스로 돌아옴
+                if (tH && C) { cut(hit + hang + 0.5, "wide", { fov: 16, tgt: [-6, 6] }); const tc = goCover(C, [0.5, 0.7], hit + hang - 0.4, 4); tEnd = Math.max(tEnd, throwTo(fa, C, hit + hang + 0.3, tc, tH + 0.12) + 0.8); }      // 홈 송구: 주자가 먼저 들어옴
             } else if (ev === "HR") {
                 const deg = info.pre.deg, r = wallR(deg) + 9 + Math.random() * 16, tgt = dirPt(deg, r), hang = 5.0;
                 fly(c0, F(tgt[0], tgt[1], 7 + (r - wallR(deg)) * 0.45), hit, hit + hang, 34);
@@ -1085,11 +1150,17 @@ function create(E) {
                 cut(hit + 0.14, "wide", { fov: n === 1 ? 16 : 20 }); cut(hit + hang * 0.6, "wide", { fov: 9 });
                 const who = nearest(sp, ["LF", "CF", "RF"].filter((k) => f[k])), fa = f[who];
                 const tr = Math.max(run(fa, [sp], hit + 0.35, 7.3, "scoop"), hit + hang + roll); hold(fa, tr + 0.1);
-                once(hit + hang + 0.2, () => result(info.txt, 3000));
-                runners(); const tb = toFirst();
-                const tgtBase = Math.min(3, n + 1) % 4 || 2, cv = cover(tgtBase === 2 ? (deg < 0 ? "2B" : "SS") : "3B", tgtBase, hit + 0.5);
-                const tt = throwBall(fa, BASES[tgtBase], tr + 0.45, cv);
-                cut(Math.max(hit + hang + roll + 0.6, tb - 2.0), "wide", { fov: 26, tgt: [0, 20] });
+                once(hit + hang + 0.2, () => (TG && TG.to === 4 ? result(info.txt.split(" · ")[0], 1700) : result(info.txt, 3000)));
+                const arr = runners(), tb = batRun(n, 0, true);
+                // 홈으로 뛰는 주자가 있으면 홈 승부(주자가 먼저), 아니면 앞 주자가 갈 베이스로 송구
+                const hm = B0.reduce((m, id, i) => (id && info.scored.includes(id) && arr[i] ? Math.max(m, arr[i]) : m), 0), od = Math.hypot(sp[0], sp[1]), home = hm && C && hm + 0.15 - (tr + 0.45 + 0.25 + od / 23) < 0.7;
+                const tgtBase = Math.min(3, n + 1); let tt;
+                // v0.36 깊은 타구는 유격수나 2루수가 중간에서 이어 던짐
+                const homeThrow = (after) => { const tc = goCover(C, [0.4, 0.6], hit + 0.6, 4), cw = deg < 0 ? f.SS || f["2B"] : f["2B"] || f.SS; if (od > 68 && cw) { const q = [sp[0] * 0.5, sp[1] * 0.5], tq = goCover(cw, q, hit + 0.5, 6.8); cw.faceTo(sp[0], sp[1]); const t1 = throwTo(fa, cw, tr + 0.4, tq); return throwTo(cw, C, t1 + 0.22, tc, after); } return throwTo(fa, C, tr + 0.4, tc, after); };
+                if (TG && TG.to === 4 && C) { const nat = hit + 0.25 + (4 - TG.from - 1) * 27.43 / 8.1; tt = homeThrow(nat - 0.4); tagHome(tt, TG.from); cut(tt - 1.5, "wide", { fov: 14, tgt: [0, 3] }); }
+                else if (home) { tt = homeThrow(hm + 0.15); }
+                else { const cv = coverBag(tgtBase === 2 ? (deg < 0 ? "2B" : "SS") : "3B", tgtBase, hit + 0.5), go2 = B0.reduce((m, id, i) => (id && arr[i] && goal(id, i) === tgtBase ? Math.max(m, arr[i]) : m), n === tgtBase ? tb : 0); tt = relay(fa, cv, tr + 0.45, go2 ? go2 + 0.12 : 0); }
+                if (!(TG && TG.to === 4)) cut(Math.max(hit + hang + roll + 0.6, tb - 2.0), "wide", { fov: 26, tgt: [0, 20] });
                 tEnd = Math.max(tEnd, tb + 0.9, tt + 0.6);
             }
             once(tEnd - 0.05, () => bug(G, info.after));
@@ -1156,7 +1227,7 @@ function create(E) {
             if (playing && clock >= playing.end) endPlay();
         }
         for (const a of pool) if (!a.free) { a.update(sdt, ballOn ? ballPos : null); a.ground(sdt); }
-        if (ballHolder) ballHolder.holdBall = !ballOn;
+        for (const a of pool) a.holdBall = a === ballHolder && !ballOn;      // v0.35 던진 뒤에도 공을 쥔 손 모양이 남던 것 고침
         if (ballHolder && !ballOn) { const hp = ballHolder.handPos(ballHolder.anim === "pitch" || ballHolder.anim === "throw" || (ballHolder.anim === "clip" && ballHolder.clip === "pitch") ? "R" : "L"); ballPos.copy(hp); }
         ball.position.copy(ballPos); ball.scale.setScalar(ballOn ? clamp(camera.position.distanceTo(ballPos) * camera.fov / 420, 0.67, 1.15) : 0.67); ball.visible = ballOn || !!ballHolder; halo.position.copy(ballPos); halo.visible = ballOn;
         const dcam = camera.position.distanceTo(ballPos); halo.scale.setScalar(clamp(dcam * 0.012 * (camera.fov / 20), 0.12, 2.2));
