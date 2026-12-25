@@ -1889,7 +1889,7 @@ const BB = (() => {
     function migrate() { if (S.advFrom === undefined) S.advFrom = S.phase === "season" ? S.dn : 0;      /* v0.32: 세부 기록을 세기 시작한 날 (예전 저장 파일) */
         if (S.opt && S.opt.view === undefined) S.opt.view = "3d";      /* v0.26.1: 시점을 직접 고른 적 없으면 기본 3D 중계 (2D를 고른 사람은 그대로) */
         if (!S.dcls && (S.phase === "season" || S.phase === "camp") && S.dn < S.events.draft) makeClass();      /* v0.33: 예전 저장 파일은 드래프트 전이면 후보를 새로 만듦 */
-        for (const t of S.teams) { if (t.lineup) t.lineup = t.lineup.filter((x) => S.players[x.id]); if (t.sp && !S.players[t.sp]) t.sp = null; }      /* v0.40: 은퇴 선수가 타순에 남은 저장 파일 정리 */
+        for (const t of S.teams) { if (t.lineup) t.lineup = t.lineup.filter((x, i, a) => S.players[x.id] && a.findIndex((y) => y.id === x.id) === i); if (t.sp && !S.players[t.sp]) t.sp = null; }      /* v0.40: 은퇴 선수가 타순에 남은 저장 파일 정리 */
         if (S.v2) return;
         S.sns = []; S.fa = []; S.fgnPool = []; S.coachPool = []; S.offDay = 0;
         for (const t of S.teams) Object.assign(t, { money: 30, fan: 50, mor: 50, ticket: 2, fin: blankFin(), coach: { bat: newCoach("bat"), pit: newCoach("pit"), cond: newCoach("cond") } });
@@ -2991,12 +2991,15 @@ function ui(api) {
             case "mf": mailFilter = v; selMail = null; return render();
             case "act": { const [m, i] = v.split(":").map(Number); E.resolve(m, i); if (s.droom && !s.droom.done) tab = "draft"; E.save(); return render(); }
             case "recall": E.resolveAllRec(); E.save(); return render();
-            case "autolu": E.autoLineup(s.my); s.lineupOk = false; return render();
-            case "applyrep": E.applyReplace(s.my); return render();
+            case "autolu": luSel = benchSel = null; E.autoLineup(s.my); s.lineupOk = false; return render();
+            case "applyrep": luSel = benchSel = null; E.applyReplace(s.my); return render();
             case "confirm": if (!E.lineupProblems(s.my).length) { s.lineupOk = true; E.save(); tab = "home"; } return render();
             case "setsp": E.T(s.my).sp = +v; s.lineupOk = false; return render();
             case "lusel": {
                 const i = +v, lu = E.T(s.my).lineup;
+                // 고른 뒤 방출 · 말소되었거나 이미 타순에 든 선수는 선택을 버림 (같은 선수가 두 번 들어가지 않게)
+                if (benchSel && (lu.some((x) => x.id === benchSel) || !E.T(s.my).roster.includes(benchSel) || E.P(benchSel).lvl !== 1)) benchSel = null;
+                if (luSel !== null && !lu[luSel]) luSel = null;
                 if (benchSel) { lu[i].id = benchSel; benchSel = null; luSel = null; s.lineupOk = false; }
                 else if (luSel === null) luSel = i;
                 else { const a1 = lu[luSel], b1 = lu[i]; [lu[luSel], lu[i]] = [b1, a1]; luSel = null; s.lineupOk = false; }
